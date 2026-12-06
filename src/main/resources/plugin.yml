@@ -1,9 +1,18 @@
 name: RuleQuiz
-version: 1.0
-main: net.tfminecraft.RuleQuiz.RuleQuiz
-api-version: 1.20
+version: '${project.version}'
+main: net.tfminecraft.rulequiz.RuleQuiz
+api-version: '1.21'
 author: Drefvelin
+depend: [LuckPerms]
 
 commands:
   rulequiz:
     description: Start rule quiz
+
+permissions:
+  rulequiz.admin:
+    description: Admin Perms for RuleQuiz.
+    default: false
+  rulequiz.completed:
+    description: Completion permission
+    default: false
