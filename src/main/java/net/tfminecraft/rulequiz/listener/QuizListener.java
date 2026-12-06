@@ -5,9 +5,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 
 import net.tfminecraft.rulequiz.RuleQuiz;
-import net.tfminecraft.rulequiz.quiz.QuizSession;
 
 public class QuizListener implements Listener {
 
@@ -20,11 +20,19 @@ public class QuizListener implements Listener {
     @EventHandler
     public void onPlayerChat(AsyncPlayerChatEvent event) {
         Player player = event.getPlayer();
-        QuizSession session = plugin.getQuizManager().getSession(player);
+        if (plugin.getQuizManager().getSession(player) == null) return;
 
-        if (session != null) {
-            event.setCancelled(true);
-            Bukkit.getScheduler().runTask(plugin, () -> session.handleAnswer(event.getMessage()));
-        }
+        event.setCancelled(true);
+        String message = event.getMessage();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            // Look the player up again: they may have left before this runs.
+            Player online = Bukkit.getPlayer(player.getUniqueId());
+            if (online != null) plugin.getQuizManager().handleAnswer(online, message);
+        });
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        plugin.getQuizManager().remindOnJoin(event.getPlayer());
     }
 }

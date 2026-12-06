@@ -5,7 +5,23 @@
 RuleQuiz runs on the Lobby server. A player starts it with `/rulequiz` and
 answers each question in chat. Passing grants the `rulequiz.completed`
 permission and applies any configured LuckPerms promotions. Wrong answers use
-up a limited number of allowed mistakes, which refill over time.
+add strikes; reaching the limit fails the attempt, and strikes clear over time.
+
+If a player leaves partway through, their attempt is kept until the Lobby
+restarts. When they rejoin, their current question is shown again.
+
+## Commands
+
+| Command | Who | Does |
+| --- | --- | --- |
+| `/rulequiz` | Players | Start the quiz, or show the current question if one is running |
+| `/rulequiz question` | Players | Show the current question again |
+| `/rulequiz reset <player>` | `rulequiz.admin` | End the player's attempt and clear their strikes |
+| `/rulequiz strikes <player>` | `rulequiz.admin` | Show the player's strikes and when the next one clears |
+| `/rulequiz strikes <player> <give\|take\|set> <amount>` | `rulequiz.admin` | Change the player's strikes; reaching the limit fails a running attempt |
+| `/rulequiz resetall confirm` | `rulequiz.admin` | Remove `rulequiz.completed` from every player |
+
+A strike is one used mistake. Admin commands also work from the console.
 
 ## Configuration
 
@@ -14,7 +30,8 @@ up a limited number of allowed mistakes, which refill over time.
 | Key | Meaning |
 | --- | --- |
 | `amount` | Questions asked per attempt, picked at random from `questions` |
-| `refill-hours` | Hours for one used mistake to refill |
+| `refill-hours` | Hours for one strike to clear |
+| `max-mistakes` | Strikes that fail an attempt (default 3) |
 | `questions` | Each entry has a `question` and a list of accepted `answers` (case-insensitive) |
 | `promotions` | Optional list of `from`/`to` permission nodes swapped on completion |
 
