@@ -168,7 +168,7 @@ public class RuleQuizCommand implements TabExecutor {
         int strikes = tracker.getStrikes(uuid);
         int max = tracker.getMaxMistakes();
         String status = "§f" + name(target) + " §7has §f" + strikes + "/" + max + " §7strikes ("
-                + (max - strikes) + " mistakes left)";
+                + (max - strikes) + (max - strikes == 1 ? " mistake left)" : " mistakes left)");
         if (strikes > 0) {
             status += ", next one clears in §f" + tracker.getTimeUntilNextRefill(uuid) + "§7";
         }

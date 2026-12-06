@@ -11,9 +11,11 @@ commands:
     usage: /rulequiz [question|help]
 
 permissions:
+  # default: op matches the original plugin, which left these undeclared
+  # (Bukkit then grants them to ops and the console).
   rulequiz.admin:
     description: Admin Perms for RuleQuiz.
-    default: false
+    default: op
   rulequiz.completed:
     description: Completion permission
-    default: false
+    default: op
