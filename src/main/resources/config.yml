@@ -1,0 +1,15 @@
+amount: 2
+refill-hours: 6
+questions:
+  1:
+    question: "§eWhich rule code contains the 3 requirements for KOS? (Rule Code)"
+    answers:
+      - "2.5"
+      - "2 5"
+      - "2,5"
+      - "rule 2.5"
+      - "code 2.5"
+  2:
+    question: "§eIs ERP (Erotic Roleplay) allowed? Yes/No"
+    answers:
+      - "no"

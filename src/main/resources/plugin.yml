@@ -1,0 +1,9 @@
+name: RuleQuiz
+version: 1.0
+main: net.tfminecraft.RuleQuiz.RuleQuiz
+api-version: 1.20
+author: Drefvelin
+
+commands:
+  rulequiz:
+    description: Start rule quiz

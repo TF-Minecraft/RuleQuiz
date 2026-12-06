@@ -1,0 +1,6 @@
+rulequiz.admin:
+       description: Admin Perms for RuleQuiz.
+       default: false
+rulequiz.completed:
+       description: Completion permission
+       default: false
