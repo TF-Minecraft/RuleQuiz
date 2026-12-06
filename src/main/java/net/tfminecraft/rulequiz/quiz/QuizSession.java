@@ -1,61 +1,49 @@
 package net.tfminecraft.rulequiz.quiz;
 
 import java.util.List;
+import java.util.UUID;
 
-import org.bukkit.entity.Player;
-
-import net.tfminecraft.rulequiz.RuleQuiz;
-
+/**
+ * One player's quiz attempt. Holds the player's UUID rather than the Player
+ * object, so the attempt survives a disconnect and resumes on rejoin.
+ */
 public class QuizSession {
-    private final Player player;
+
+    private final UUID playerId;
     private final List<Question> questions;
     private int current = 0;
-    private int mistakes;
 
-    public QuizSession(Player player, List<Question> questions, int mistakes) {
-        this.player = player;
-        this.questions = questions;
-        this.mistakes = mistakes;
+    public QuizSession(UUID playerId, List<Question> questions) {
+        this.playerId = playerId;
+        this.questions = List.copyOf(questions);
     }
 
-    public void handleAnswer(String message) {
-        if (current >= questions.size()) return;
-
-        Question q = questions.get(current);
-        if (q.isCorrect(message)) {
-            player.sendMessage("§aCorrect!");
-            current++;
-            if (current >= questions.size()) {
-                complete();
-            } else {
-                nextQuestion();
-            }
-        } else {
-            mistakes--;
-            player.sendMessage("§cIncorrect! Remaining mistakes: " + mistakes);
-            RuleQuiz.getInstance().getQuizManager().getMistakeTracker().setMistakes(player.getUniqueId(), mistakes);
-            
-            if (mistakes <= 0) {
-                player.sendMessage("§cYou failed the quiz.");
-                RuleQuiz.getInstance().getQuizManager().endSession(player, false);
-            }
-        }
+    public UUID getPlayerId() {
+        return playerId;
     }
 
-
-    public void nextQuestion() {
-        if (current >= questions.size()) return;
-
-        Question q = questions.get(current);
-        player.sendTitle("§eQuestion " + (current + 1), "§7View in chat", 10, 60, 10);
-        player.sendMessage("§7------------------------------------");
-        player.sendMessage(q.getQuestion());
-        player.sendMessage("§7------------------------------------");
+    public Question getCurrentQuestion() {
+        return isFinished() ? null : questions.get(current);
     }
 
-    public void complete() {
-        player.sendMessage("§aYou have completed the rule quiz!");
-        // You will implement what happens here.
-        RuleQuiz.getInstance().getQuizManager().endSession(player, true);
+    /** 1-based number of the current question. */
+    public int getQuestionNumber() {
+        return current + 1;
+    }
+
+    public int getQuestionCount() {
+        return questions.size();
+    }
+
+    public boolean isFinished() {
+        return current >= questions.size();
+    }
+
+    /** Checks an answer to the current question and moves on when it is correct. */
+    public boolean answer(String input) {
+        Question q = getCurrentQuestion();
+        if (q == null || !q.isCorrect(input)) return false;
+        current++;
+        return true;
     }
 }

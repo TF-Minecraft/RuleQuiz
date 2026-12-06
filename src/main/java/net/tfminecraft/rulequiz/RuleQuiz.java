@@ -16,7 +16,9 @@ public class RuleQuiz extends JavaPlugin {
         saveDefaultConfig();
         this.quizManager = new QuizManager(this);
         
-        getCommand("rulequiz").setExecutor(new RuleQuizCommand(this));
+        RuleQuizCommand command = new RuleQuizCommand(this);
+        getCommand("rulequiz").setExecutor(command);
+        getCommand("rulequiz").setTabCompleter(command);
         getServer().getPluginManager().registerEvents(new QuizListener(this), this);
     }
 

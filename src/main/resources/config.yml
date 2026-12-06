@@ -1,5 +1,7 @@
 amount: 2
 refill-hours: 6
+# Mistakes allowed before an attempt fails; used mistakes (strikes) refill one per refill-hours.
+max-mistakes: 3
 questions:
   1:
     question: "§eWhich rule code contains the 3 requirements for KOS? (Rule Code)"

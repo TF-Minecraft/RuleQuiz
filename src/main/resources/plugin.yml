@@ -7,7 +7,8 @@ depend: [LuckPerms]
 
 commands:
   rulequiz:
-    description: Start rule quiz
+    description: Start the rule quiz or show your current question
+    usage: /rulequiz [question|help]
 
 permissions:
   rulequiz.admin:
