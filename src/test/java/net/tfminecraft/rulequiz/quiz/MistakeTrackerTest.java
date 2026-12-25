@@ -1,10 +1,13 @@
 package net.tfminecraft.rulequiz.quiz;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
@@ -96,5 +99,32 @@ class MistakeTrackerTest {
     void strikesPersistAcrossReload() {
         tracker.setStrikes(PLAYER, 2);
         assertEquals(2, newTracker().getStrikes(PLAYER));
+    }
+
+    @Test
+    void readsAndWritesTheFormatOfEarlierVersions() throws IOException {
+        Files.writeString(file.toPath(), "{\"" + PLAYER + "\":{\"mistakes\":1,\"lastRefill\":" + now.get() + "}}");
+        tracker = newTracker();
+        assertEquals(1, tracker.getMistakes(PLAYER));
+        tracker.loseMistake(PLAYER);
+        assertEquals("{\"" + PLAYER + "\":{\"mistakes\":0,\"lastRefill\":" + now.get() + "}}",
+                Files.readString(file.toPath()));
+    }
+
+    @Test
+    void savingLeavesOnlyTheRealFile() {
+        tracker.loseMistake(PLAYER);
+        tracker.loseMistake(PLAYER);
+        assertArrayEquals(new String[] {"mistakes.json"}, dir.toFile().list());
+    }
+
+    @Test
+    void unreadableFileIsKeptBeforeTheNextSave() throws IOException {
+        String damaged = "{\"" + PLAYER + "\":{\"mista";
+        Files.writeString(file.toPath(), damaged);
+        tracker = newTracker();
+        tracker.loseMistake(PLAYER);
+        assertEquals(1, newTracker().getStrikes(PLAYER));
+        assertEquals(damaged, Files.readString(dir.resolve("mistakes.json.unreadable-" + now.get())));
     }
 }

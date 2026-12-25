@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.logging.Level;
 
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -19,6 +21,7 @@ import net.tfminecraft.rulequiz.Permissions;
 import net.tfminecraft.rulequiz.RuleQuiz;
 import net.tfminecraft.rulequiz.manager.QuizManager;
 import net.tfminecraft.rulequiz.quiz.MistakeTracker;
+import net.tfminecraft.rulequiz.text.QuizText;
 
 public class RuleQuizCommand implements TabExecutor {
 
@@ -41,7 +44,7 @@ public class RuleQuizCommand implements TabExecutor {
 
         switch (sub) {
             case "question", "q", "repeat" -> {
-                return question(sender);
+                return question(sender, args.length > 1);
             }
             case "help" -> {
                 help(sender, admin);
@@ -49,7 +52,7 @@ public class RuleQuizCommand implements TabExecutor {
             }
             case "reset", "strikes", "resetall" -> {
                 if (!admin) {
-                    sender.sendMessage("§cYou do not have permission to use this command.");
+                    sender.sendMessage(QuizText.error("You don't have permission to do that."));
                     return true;
                 }
                 switch (sub) {
@@ -64,6 +67,10 @@ public class RuleQuizCommand implements TabExecutor {
                     help(sender, true);
                     return true;
                 }
+                if (!sub.isEmpty() && sender instanceof Player player
+                        && plugin.getQuizManager().hasSession(player.getUniqueId())) {
+                    return question(sender, true);
+                }
                 return start(sender);
             }
         }
@@ -71,38 +78,54 @@ public class RuleQuizCommand implements TabExecutor {
 
     private boolean start(CommandSender sender) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("Only players can run this.");
+            sender.sendMessage(QuizText.error("Only players can use this command."));
             return true;
         }
         plugin.getQuizManager().startQuiz(player);
         return true;
     }
 
-    private boolean question(CommandSender sender) {
+    /** @param extraWords the player typed something behind the command, most likely their answer */
+    private boolean question(CommandSender sender, boolean extraWords) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("Only players can run this.");
+            sender.sendMessage(QuizText.error("Only players can use this command."));
             return true;
         }
-        if (!plugin.getQuizManager().repeatQuestion(player)) {
-            player.sendMessage("§cYou're not doing the quiz. Use §f/rulequiz §cto start it.");
+        QuizManager manager = plugin.getQuizManager();
+        if (!manager.hasSession(player.getUniqueId())) {
+            player.sendMessage(QuizText.error("You're not doing the quiz. Use <accent>/rulequiz</accent> to start it."));
+            return true;
         }
+        if (extraWords) {
+            player.sendMessage(QuizText.error("That was not counted as an answer. Type your answer in chat, without a command."));
+        }
+        manager.repeatQuestion(player);
         return true;
     }
 
     private void help(CommandSender sender, boolean admin) {
-        sender.sendMessage("§eRule quiz commands:");
-        sender.sendMessage("§f/rulequiz §7- start the quiz, or show your current question");
-        sender.sendMessage("§f/rulequiz question §7- show your current question again");
+        sender.sendMessage(QuizText.info("<accent><bold>Rule quiz commands"));
+        helpLine(sender, "/rulequiz", "start the quiz, or show your current question");
+        helpLine(sender, "/rulequiz question", "show your current question again");
         if (!admin) return;
-        sender.sendMessage("§f/rulequiz reset <player> §7- end their attempt and clear their strikes");
-        sender.sendMessage("§f/rulequiz strikes <player> §7- show their strikes");
-        sender.sendMessage("§f/rulequiz strikes <player> <give|take|set> <amount> §7- change their strikes");
-        sender.sendMessage("§f/rulequiz resetall confirm §7- remove quiz completion from every player");
+        helpLine(sender, "/rulequiz reset <player>", "end their attempt and clear their strikes");
+        helpLine(sender, "/rulequiz strikes <player>", "show their strikes");
+        helpLine(sender, "/rulequiz strikes <player> <give|take|set> <amount>", "change their strikes");
+        helpLine(sender, "/rulequiz resetall confirm", "remove quiz completion from every player");
+    }
+
+    private static void helpLine(CommandSender sender, String command, String explanation) {
+        sender.sendMessage(QuizText.info("<sep>■</sep> <accent><command></accent> - <explanation>",
+                QuizText.arg("command", command), QuizText.arg("explanation", explanation)));
+    }
+
+    private static void usage(CommandSender sender, String command) {
+        sender.sendMessage(QuizText.info("Usage: <accent><command></accent>", QuizText.arg("command", command)));
     }
 
     private void reset(CommandSender sender, String[] args) {
         if (args.length != 2) {
-            sender.sendMessage("§cUsage: /rulequiz reset <player>");
+            usage(sender, "/rulequiz reset <player>");
             return;
         }
         OfflinePlayer target = findPlayer(sender, args[1]);
@@ -110,19 +133,20 @@ public class RuleQuizCommand implements TabExecutor {
 
         UUID uuid = target.getUniqueId();
         boolean hadSession = plugin.getQuizManager().resetPlayer(uuid);
-        sender.sendMessage("§aReset the rule quiz for §f" + name(target) + "§a: "
+        sender.sendMessage(QuizText.staff("Reset the rule quiz for <val><name></val>: "
                 + (hadSession ? "ended their unfinished attempt and " : "")
-                + "cleared their strikes.");
+                + "cleared their strikes.", QuizText.arg("name", name(target))));
 
         Player online = target.getPlayer();
         if (online != null && online != sender) {
-            online.sendMessage("§aYour rule quiz was reset by staff. Use §f/rulequiz §ato start it again.");
+            online.sendMessage(QuizText.info(
+                    "Your rule quiz was reset by staff. Use <accent>/rulequiz</accent> to start it again."));
         }
     }
 
     private void strikes(CommandSender sender, String[] args) {
         if (args.length != 2 && args.length != 4) {
-            sender.sendMessage("§cUsage: /rulequiz strikes <player> [give|take|set <amount>]");
+            usage(sender, "/rulequiz strikes <player> [give|take|set <amount>]");
             return;
         }
         OfflinePlayer target = findPlayer(sender, args[1]);
@@ -138,11 +162,11 @@ public class RuleQuizCommand implements TabExecutor {
             try {
                 amount = Integer.parseInt(args[3]);
             } catch (NumberFormatException e) {
-                sender.sendMessage("§cAmount must be a whole number.");
+                sender.sendMessage(QuizText.error("Amount must be a whole number."));
                 return;
             }
             if (amount < 0) {
-                sender.sendMessage("§cAmount cannot be negative.");
+                sender.sendMessage(QuizText.error("Amount cannot be negative."));
                 return;
             }
             int current = tracker.getStrikes(uuid);
@@ -152,7 +176,7 @@ public class RuleQuizCommand implements TabExecutor {
                 case "take" -> updated = current - amount;
                 case "set" -> updated = amount;
                 default -> {
-                    sender.sendMessage("§cUse give, take or set.");
+                    sender.sendMessage(QuizText.error("Use give, take or set."));
                     return;
                 }
             }
@@ -160,28 +184,32 @@ public class RuleQuizCommand implements TabExecutor {
 
             Player online = target.getPlayer();
             if (online != null && online != sender) {
-                online.sendMessage("§eStaff changed your rule quiz strikes to §f"
-                        + tracker.getStrikes(uuid) + "/" + tracker.getMaxMistakes() + "§e.");
+                online.sendMessage(QuizText.info("Staff changed your rule quiz strikes to <val><strikes></val>.",
+                        QuizText.arg("strikes", tracker.getStrikes(uuid) + "/" + tracker.getMaxMistakes())));
             }
         }
 
         int strikes = tracker.getStrikes(uuid);
         int max = tracker.getMaxMistakes();
-        String status = "§f" + name(target) + " §7has §f" + strikes + "/" + max + " §7strikes ("
+        String status = "<val><name></val> has <val><strikes></val> strikes ("
                 + (max - strikes) + (max - strikes == 1 ? " mistake left)" : " mistakes left)");
         if (strikes > 0) {
-            status += ", next one clears in §f" + tracker.getTimeUntilNextRefill(uuid) + "§7";
+            status += ", next one clears in <val><time></val>";
         }
         if (manager.hasSession(uuid)) {
             status += ", quiz in progress";
         }
-        sender.sendMessage(status + ".");
+        sender.sendMessage(QuizText.staff(status + ".",
+                QuizText.arg("name", name(target)),
+                QuizText.arg("strikes", strikes + "/" + max),
+                QuizText.arg("time", tracker.getTimeUntilNextRefill(uuid))));
     }
 
     private void resetAll(CommandSender sender, String[] args) {
         if (args.length != 2 || !args[1].equalsIgnoreCase("confirm")) {
-            sender.sendMessage("§cThis removes rulequiz.completed from every player, so they all have to retake the quiz.");
-            sender.sendMessage("§cRun §f/rulequiz resetall confirm §cto do it.");
+            sender.sendMessage(QuizText.prompt(
+                    "This removes rulequiz.completed from every player, so they all have to retake the quiz."));
+            sender.sendMessage(QuizText.prompt("Run <accent>/rulequiz resetall confirm</accent> to do it."));
             return;
         }
 
@@ -189,20 +217,46 @@ public class RuleQuizCommand implements TabExecutor {
 
         api.getUserManager().searchAll(
             api.getNodeMatcherFactory().key("rulequiz.completed")
-        ).thenAccept(results -> {
-            if (results.isEmpty()) {
-                sender.sendMessage("§eNo players found with rulequiz.completed permission.");
+        ).thenCompose(results -> {
+            // One true or false per player: whether the change was saved.
+            List<CompletableFuture<Boolean>> changes = new ArrayList<>();
+            results.keySet().forEach(uuid -> changes.add(removeCompletion(api, uuid)));
+            return CompletableFuture.allOf(changes.toArray(CompletableFuture[]::new))
+                    .thenApply(done -> changes.stream().map(CompletableFuture::join).toList());
+        }).whenComplete((saved, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+            if (error != null) {
+                plugin.getLogger().log(Level.SEVERE, "Could not look up who completed the rule quiz", error);
+                sender.sendMessage(QuizText.error("Could not look up who completed the quiz. See the server log."));
                 return;
             }
+            reportResetAll(sender, saved);
+        }));
+    }
 
-            results.forEach((uuid, nodes) -> {
-                api.getUserManager().loadUser(uuid).thenAccept(user -> {
-                    user.data().remove(Node.builder("rulequiz.completed").build());
-                    api.getUserManager().saveUser(user);
-                    sender.sendMessage("§aRemoved rulequiz.completed from: " + user.getUsername());
-                });
-            });
+    private CompletableFuture<Boolean> removeCompletion(LuckPerms api, UUID uuid) {
+        return api.getUserManager().loadUser(uuid).thenCompose(user -> {
+            user.data().remove(Node.builder("rulequiz.completed").build());
+            return api.getUserManager().saveUser(user);
+        }).handle((done, error) -> {
+            if (error != null) {
+                plugin.getLogger().log(Level.SEVERE, "Could not remove rulequiz.completed from " + uuid, error);
+            }
+            return error == null;
         });
+    }
+
+    private static void reportResetAll(CommandSender sender, List<Boolean> saved) {
+        if (saved.isEmpty()) {
+            sender.sendMessage(QuizText.staff("No players have completed the quiz."));
+            return;
+        }
+        long removed = saved.stream().filter(ok -> ok).count();
+        sender.sendMessage(QuizText.staff("Players who have to retake the quiz: <val><removed></val>.",
+                QuizText.arg("removed", removed)));
+        if (removed < saved.size()) {
+            sender.sendMessage(QuizText.error("Players that could not be changed: <val><failed></val>. See the server log.",
+                    QuizText.arg("failed", saved.size() - removed)));
+        }
     }
 
     /** Finds an online or previously seen player by name or UUID, without a Mojang lookup. */
@@ -219,7 +273,8 @@ public class RuleQuizCommand implements TabExecutor {
         } catch (IllegalArgumentException ignored) {
             // Not a UUID.
         }
-        sender.sendMessage("§cNo player named §f" + input + " §chas joined this server.");
+        sender.sendMessage(QuizText.error("No player named <val><name></val> has joined this server.",
+                QuizText.arg("name", input)));
         return null;
     }
 

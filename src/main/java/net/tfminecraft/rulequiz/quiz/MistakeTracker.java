@@ -6,7 +6,12 @@ import com.google.gson.reflect.TypeToken;
 import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
+import java.io.IOException;
 import java.lang.reflect.Type;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -132,6 +137,18 @@ public class MistakeTracker {
             });
         } catch (Exception e) {
             logger.log(Level.SEVERE, "Could not read " + file, e);
+            keepUnreadableFile();
+        }
+    }
+
+    /** The next save replaces the file, so keep what is in it for a manual repair. */
+    private void keepUnreadableFile() {
+        Path copy = file.toPath().resolveSibling(file.getName() + ".unreadable-" + clock.getAsLong());
+        try {
+            Files.copy(file.toPath(), copy, StandardCopyOption.REPLACE_EXISTING);
+            logger.severe("Kept a copy of it as " + copy);
+        } catch (IOException e) {
+            logger.log(Level.SEVERE, "Could not keep a copy of " + file, e);
         }
     }
 
@@ -140,10 +157,23 @@ public class MistakeTracker {
         data.forEach((uuid, value) -> toSave.put(uuid.toString(), value));
         File parent = file.getParentFile();
         if (parent != null) parent.mkdirs();
-        try (FileWriter writer = new FileWriter(file)) {
-            gson.toJson(toSave, writer);
+        // Written beside the real file first: a crash halfway must not lose every record.
+        File temp = new File(parent, file.getName() + ".tmp");
+        try {
+            try (FileWriter writer = new FileWriter(temp)) {
+                gson.toJson(toSave, writer);
+            }
+            replace(temp.toPath(), file.toPath());
         } catch (Exception e) {
             logger.log(Level.SEVERE, "Could not write " + file, e);
+        }
+    }
+
+    private static void replace(Path from, Path to) throws IOException {
+        try {
+            Files.move(from, to, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 

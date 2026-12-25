@@ -32,10 +32,11 @@ A strike is one used mistake. Admin commands also work from the console.
 | `amount` | Questions asked per attempt, picked at random from `questions` |
 | `refill-hours` | Hours for one strike to clear |
 | `max-mistakes` | Strikes that fail an attempt (default 3) |
-| `questions` | Each entry has a `question` and a list of accepted `answers` (case-insensitive) |
+| `questions` | Each entry has a `question` and a list of accepted `answers` (capitals, extra spaces and a closing `.`, `,` or `!` are ignored). Questions get the prompt colour by themselves; `<error>not</error>` and the other palette tags highlight a word |
 | `promotions` | Optional list of `from`/`to` permission nodes swapped on completion |
 
-Mistake counts are stored in `plugins/RuleQuiz/mistakes.json`.
+Mistake counts are stored in `plugins/RuleQuiz/mistakes.json`. If that file cannot
+be read at startup, a copy is kept beside it as `mistakes.json.unreadable-<time>`.
 
 ## License
 
