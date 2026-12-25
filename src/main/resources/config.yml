@@ -2,9 +2,11 @@ amount: 2
 refill-hours: 6
 # Mistakes allowed before an attempt fails; used mistakes (strikes) refill one per refill-hours.
 max-mistakes: 3
+# Questions are yellow by themselves. Tags for single words: <text>, <val>, <accent>, <success>, <error>, <warning>,
+# <bold>. Capitals, extra spaces and a closing . , or ! never make an answer wrong.
 questions:
   1:
-    question: "§eWhich rule code contains the 3 requirements for KOS? (Rule Code)"
+    question: "Which rule code contains the 3 requirements for KOS? (Rule Code)"
     answers:
       - "2.5"
       - "2 5"
@@ -12,6 +14,6 @@ questions:
       - "rule 2.5"
       - "code 2.5"
   2:
-    question: "§eIs ERP (Erotic Roleplay) allowed? Yes/No"
+    question: "Is ERP (Erotic Roleplay) allowed? Yes/No"
     answers:
       - "no"

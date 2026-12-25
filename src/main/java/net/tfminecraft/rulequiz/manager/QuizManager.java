@@ -1,18 +1,22 @@
 package net.tfminecraft.rulequiz.manager;
 
 import java.io.File;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.RegisteredServiceProvider;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.title.Title;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.model.user.User;
 import net.luckperms.api.node.Node;
@@ -20,12 +24,15 @@ import net.tfminecraft.rulequiz.RuleQuiz;
 import net.tfminecraft.rulequiz.quiz.MistakeTracker;
 import net.tfminecraft.rulequiz.quiz.Question;
 import net.tfminecraft.rulequiz.quiz.QuizSession;
+import net.tfminecraft.rulequiz.text.QuizText;
 
 public class QuizManager {
 
     /** Delay before repeating an unfinished question on join, so it lands after join messages. */
     private static final long JOIN_REMINDER_TICKS = 60L;
-    private static final String LINE = "§7------------------------------------";
+    private static final Component LINE = QuizText.info("<sep>------------------------------------");
+    private static final Title.Times TITLE_TIMES =
+            Title.Times.times(Duration.ofMillis(500), Duration.ofSeconds(3), Duration.ofMillis(500));
 
     private final RuleQuiz plugin;
     private final List<Question> questions = new ArrayList<>();
@@ -63,25 +70,26 @@ public class QuizManager {
         UUID uuid = player.getUniqueId();
         QuizSession existing = sessions.get(uuid);
         if (existing != null) {
-            player.sendMessage("§eYou're already doing the quiz. Here is your current question:");
+            player.sendMessage(QuizText.info("You're already doing the quiz. Here is your current question:"));
             showQuestion(player, existing);
             return;
         }
 
         if (player.hasPermission("rulequiz.completed")) {
-            player.sendMessage("§aYou have already completed the Rule Quiz");
+            player.sendMessage(QuizText.info("You have already completed the rule quiz."));
             return;
         }
         if (mistakeTracker.getMistakes(uuid) <= 0) {
             String timeLeft = mistakeTracker.getTimeUntilNextRefill(uuid);
-            player.sendMessage("§cYou have no attempts left. Next attempt in §e" + timeLeft + "§c.");
+            player.sendMessage(QuizText.error("You have no attempts left. Next attempt in <val><time></val>.",
+                    QuizText.arg("time", timeLeft)));
             return;
         }
 
         int amount = plugin.getConfig().getInt("amount", 3);
         QuizSession session = new QuizSession(uuid, getRandomQuestions(amount));
         if (session.isFinished()) {
-            player.sendMessage("§cThe rule quiz has no questions set up. Please tell a staff member.");
+            player.sendMessage(QuizText.error("The rule quiz has no questions set up. Please tell a staff member."));
             return;
         }
         sessions.put(uuid, session);
@@ -99,13 +107,17 @@ public class QuizManager {
     private void showQuestion(Player player, QuizSession session) {
         Question q = session.getCurrentQuestion();
         if (q == null) return;
-        String number = session.getQuestionNumber() + "/" + session.getQuestionCount();
-        player.sendTitle("§eQuestion " + number, "§7View in chat", 10, 60, 10);
+        var number = QuizText.arg("number", session.getQuestionNumber() + "/" + session.getQuestionCount());
+        player.showTitle(Title.title(
+                QuizText.prompt("Question <val><number></val>", number),
+                QuizText.info("View in chat"),
+                TITLE_TIMES));
         player.sendMessage(LINE);
-        player.sendMessage(q.getQuestion());
-        player.sendMessage("§7Question " + number + " · Mistakes left: §f"
-                + mistakeTracker.getMistakes(player.getUniqueId()));
-        player.sendMessage("§7Type your answer in chat. §f/rulequiz question §7shows it again.");
+        player.sendMessage(QuizText.question(q.getQuestion()));
+        player.sendMessage(QuizText.info("Question <val><number></val> <sep>·</sep> Mistakes left: <val><left></val>",
+                number, QuizText.arg("left", mistakeTracker.getMistakes(player.getUniqueId()))));
+        player.sendMessage(QuizText.info(
+                "Type your answer in chat, without a command. <accent>/rulequiz question</accent> shows the question again."));
         player.sendMessage(LINE);
     }
 
@@ -116,9 +128,9 @@ public class QuizManager {
         if (session == null) return;
 
         if (session.answer(message)) {
-            player.sendMessage("§aCorrect!");
+            player.sendMessage(QuizText.success("Correct!"));
             if (session.isFinished()) {
-                player.sendMessage("§aYou have completed the rule quiz!");
+                player.sendMessage(QuizText.success("You have completed the rule quiz!"));
                 endSession(player, true);
             } else {
                 showQuestion(player, session);
@@ -128,15 +140,15 @@ public class QuizManager {
 
         mistakeTracker.loseMistake(uuid);
         int left = mistakeTracker.getMistakes(uuid);
-        player.sendMessage("§cIncorrect! Remaining mistakes: " + left);
+        player.sendMessage(QuizText.error("Incorrect! Mistakes left: <val><left></val>", QuizText.arg("left", left)));
         if (left <= 0) {
             failSession(player);
         }
     }
 
     private void failSession(Player player) {
-        player.sendMessage("§cYou failed the quiz. Next attempt in §e"
-                + mistakeTracker.getTimeUntilNextRefill(player.getUniqueId()) + "§c.");
+        player.sendMessage(QuizText.error("You failed the quiz. Next attempt in <val><time></val>.",
+                QuizText.arg("time", mistakeTracker.getTimeUntilNextRefill(player.getUniqueId()))));
         endSession(player, false);
     }
 
@@ -148,7 +160,8 @@ public class QuizManager {
             Player online = Bukkit.getPlayer(uuid);
             QuizSession session = sessions.get(uuid);
             if (online == null || session == null) return;
-            online.sendMessage("§eYou have an unfinished rule quiz. Answer the question below in chat to continue.");
+            online.sendMessage(QuizText.prompt(
+                    "You have an unfinished rule quiz. Answer the question below in chat to continue."));
             showQuestion(online, session);
         }, JOIN_REMINDER_TICKS);
     }
@@ -219,13 +232,30 @@ public class QuizManager {
                         user.data().remove(Node.builder(from).build());
                         // Add new permission
                         user.data().add(Node.builder(to).build());
-                        p.sendMessage("§aYou have been promoted: §f" + from + " §7-> §f" + to);
+                        String rank = QuizText.rankName(to);
+                        if (!rank.isEmpty()) {
+                            p.sendMessage(QuizText.success("You have been promoted to <val><rank></val>.",
+                                    QuizText.arg("rank", rank)));
+                        }
                     }
                 }
             }
 
             // Save LuckPerms changes
-            api.getUserManager().saveUser(user);
+            api.getUserManager().saveUser(user).whenComplete((done, error) -> {
+                if (error != null) reportUnsaved(p.getUniqueId(), error);
+            });
         }
+    }
+
+    /** Without this the pass would be gone once the player leaves the Lobby, and nobody would know why. */
+    private void reportUnsaved(UUID uuid, Throwable error) {
+        plugin.getLogger().log(Level.SEVERE, "LuckPerms could not save the passed rule quiz of " + uuid, error);
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            Player online = Bukkit.getPlayer(uuid);
+            if (online != null) {
+                online.sendMessage(QuizText.error("Your quiz result could not be saved. Please tell a staff member."));
+            }
+        });
     }
 }
