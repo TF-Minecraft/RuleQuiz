@@ -223,14 +223,22 @@ public class RuleQuizCommand implements TabExecutor {
             results.keySet().forEach(uuid -> changes.add(removeCompletion(api, uuid)));
             return CompletableFuture.allOf(changes.toArray(CompletableFuture[]::new))
                     .thenApply(done -> changes.stream().map(CompletableFuture::join).toList());
-        }).whenComplete((saved, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+        }).whenComplete((saved, error) -> {
+            // Logged here already: the server may stop, or the staff member leave, before the reply is sent.
             if (error != null) {
                 plugin.getLogger().log(Level.SEVERE, "Could not look up who completed the rule quiz", error);
-                sender.sendMessage(QuizText.error("Could not look up who completed the quiz. See the server log."));
-                return;
+            } else {
+                plugin.getLogger().info("Rule quiz completion removed from "
+                        + saved.stream().filter(ok -> ok).count() + " of " + saved.size() + " players");
             }
-            reportResetAll(sender, saved);
-        }));
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (error != null) {
+                    sender.sendMessage(QuizText.error("Could not look up who completed the quiz. See the server log."));
+                } else {
+                    reportResetAll(sender, saved);
+                }
+            });
+        });
     }
 
     private CompletableFuture<Boolean> removeCompletion(LuckPerms api, UUID uuid) {
