@@ -36,7 +36,8 @@ A strike is one used mistake. Admin commands also work from the console.
 | `promotions` | Optional list of `from`/`to` permission nodes swapped on completion |
 
 Mistake counts are stored in `plugins/RuleQuiz/mistakes.json`. If that file cannot
-be read at startup, a copy is kept beside it as `mistakes.json.unreadable-<time>`.
+be read at startup, it is renamed to `mistakes.json.unreadable-<time>` and the quiz
+starts with no strikes.
 
 ## License
 

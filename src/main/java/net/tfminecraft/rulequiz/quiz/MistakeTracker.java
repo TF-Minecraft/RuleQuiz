@@ -141,14 +141,14 @@ public class MistakeTracker {
         }
     }
 
-    /** The next save replaces the file, so keep what is in it for a manual repair. */
+    /** Moves the file aside for a manual repair. Unlike a copy, that also works when it cannot be opened. */
     private void keepUnreadableFile() {
-        Path copy = file.toPath().resolveSibling(file.getName() + ".unreadable-" + clock.getAsLong());
+        Path kept = file.toPath().resolveSibling(file.getName() + ".unreadable-" + clock.getAsLong());
         try {
-            Files.copy(file.toPath(), copy, StandardCopyOption.REPLACE_EXISTING);
-            logger.severe("Kept a copy of it as " + copy);
+            Files.move(file.toPath(), kept);
+            logger.severe("Kept it as " + kept + " and started without strikes");
         } catch (IOException e) {
-            logger.log(Level.SEVERE, "Could not keep a copy of " + file, e);
+            logger.log(Level.SEVERE, "Could not move " + file + " aside", e);
         }
     }
 

@@ -119,7 +119,7 @@ class MistakeTrackerTest {
     }
 
     @Test
-    void unreadableFileIsKeptBeforeTheNextSave() throws IOException {
+    void unreadableFileIsMovedAsideBeforeTheNextSave() throws IOException {
         String damaged = "{\"" + PLAYER + "\":{\"mista";
         Files.writeString(file.toPath(), damaged);
         tracker = newTracker();
